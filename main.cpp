@@ -4,8 +4,8 @@
 #include <QPushButton>  // кнопка
 #include <QLabel>       // надпись
 #include <QVBoxLayout>  // вертикальное расположение объектов
+#include <QHBoxLayout>  // горизонтальное расположение объектов
 #include <QGridLayout>  // расположение объектов сеткой
-#include <QMessageBox>  // всплывающее окно
 //
 #include <cstdlib>
 #include <ctime>
@@ -19,6 +19,9 @@ const int MINES = 10;
 
 const int WINDOW_WIDTH = FIELD_WIDTH * CELL_SIZE + CELL_SIZE;
 const int WINDOW_HEIGHT = FIELD_HEIGHT * CELL_SIZE + CELL_SIZE * 2;
+
+
+bool gameOver = false;
 
 
 struct Cell {
@@ -43,24 +46,79 @@ struct Cell {
     }
 
     void updateButton() {
-        if (!button) { return; }
+        if (!button) return;
 
-        if (state == 0) {
+        if (state == 0) {  // закрыта
             button->setText("");
+            button->setStyleSheet(
+                "QPushButton {"
+                "    background-color: #4C545C;"
+                "    border: 1px solid #3A4047;"
+                "    border-radius: 2px;"
+                "}"
+                "QPushButton:hover {"
+                "    background-color: #5A646E;"
+                "}"
+            );
         }
-        else if (state == 1) {
-            if (value == -1) {
-                button->setText("B");
+        else if (state == 1) {  // открыта
+            if (value == -1) {  // мина
+                button->setText("M");
+                button->setStyleSheet(
+                    "QPushButton {"
+                    "    background-color: #384048;"
+                    "    border: 1px solid #2D353D;"
+                    "    border-radius: 2px;"
+                    "    font-size: 20px;"
+                    "}"
+                );
             }
-            else if (value == 0) {
+            else if (value == 0) {  // пусто
                 button->setText("");
+                button->setStyleSheet(
+                    "QPushButton {"
+                    "    background-color: #384048;"
+                    "    border: 1px solid #2D353D;"
+                    "    border-radius: 2px;"
+                    "}"
+                );
             }
-            else {
+            else {  // цифра 1-8
+                QString color;
+                switch(value) {
+                    case 1: color = "#7CC7FF"; break;
+                    case 2: color = "#66C266"; break;
+                    case 3: color = "#FF7788"; break;
+                    case 4: color = "#EE88FF"; break;
+                    case 5: color = "#DDAA22"; break;
+                    case 6: color = "#66CCCC"; break;
+                    case 7: color = "#999999"; break;
+                    case 8: color = "#D0D8E0"; break;
+                }
                 button->setText(QString::number(value));
+                button->setStyleSheet(
+                    "QPushButton {"
+                    "    background-color: #384048;"
+                    "    border: 1px solid #2D353D;"
+                    "    border-radius: 2px;"
+                    "    font-family: 'Courier New', monospace;"
+                    "    font-weight: bold;"
+                    "    font-size: 18px;"
+                    "    color: " + color + ";"
+                    "}"
+                );
             }
         }
-        else if (state == 2) {
+        else if (state == 2) {  // флаг
             button->setText("F");
+            button->setStyleSheet(
+                "QPushButton {"
+                "    background-color: #4C545C;"
+                "    border: 1px solid #3A4047;"
+                "    border-radius: 2px;"
+                "    font-size: 20px;"
+                "}"
+            );
         }
     }
 };
@@ -107,19 +165,100 @@ void generationField()
 }
 
 
+bool checkWin() {
+    for (int r = 0; r < FIELD_HEIGHT; r++) {
+        for (int c = 0; c < FIELD_WIDTH; c++) {
+            if (!cells[r][c].isMine() && !cells[r][c].isOpened()) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
 void openCell(int row, int col, QWidget &window)
 {
-    if (row < 0 || row >= FIELD_HEIGHT || col < 0 || col >= FIELD_WIDTH) { return; }
+    QPushButton *restartButton = window.findChild<QPushButton*>();
+
+    if (gameOver) { return; }
 
     Cell &cell = cells[row][col];
 
+    // аккорд
+    if (cell.isOpened() && cell.value >= 1 && cell.value <= 8) {
+        int flags = 0;
+        for (int dr = -1; dr <= 1; dr++) {
+            for (int dc = -1; dc <= 1; dc++) {
+                if (dr == 0 && dc == 0) { continue; }
+
+                int nr = row + dr;
+                int nc = col + dc;
+
+                if (nr >= 0 && nr < FIELD_HEIGHT && nc >= 0 && nc < FIELD_WIDTH) {
+                    if (cells[nr][nc].isFlagged()) {
+                        flags++;
+                    }
+                }
+            }
+        }
+
+        if (flags == cell.value) {
+            for (int dr = -1; dr <= 1; dr++) {
+                for (int dc = -1; dc <= 1; dc++) {
+                    if (dr == 0 && dc == 0) { continue; }
+
+                    int nr = row + dr;
+                    int nc = col + dc;
+
+                    if (nr >= 0 && nr < FIELD_HEIGHT && nc >= 0 && nc < FIELD_WIDTH) {
+                        if (cells[nr][nc].isClosed()) {
+                            openCell(nr, nc, window);
+                        }
+                    }
+                }
+            }
+        }
+        return;
+    }
+
+
+    // обычное открытие
     if (cell.isOpened() || cell.isFlagged()) { return; }
 
     cell.open();
     cell.updateButton();
 
-    if (cell.isMine()) {
-        // TODO добавить обработку проигрыша
+    // проигрыш
+    if (cell.isMine()) { // TODO: вынести открытие всех мин в отдельную функцию
+        gameOver = true;
+
+        for (int r = 0; r < FIELD_HEIGHT; r++) {
+            for (int c = 0; c < FIELD_WIDTH; c++) {
+                if (cells[r][c].isMine() && !cells[r][c].isFlagged()) {
+                    cells[r][c].open();
+                    cells[r][c].updateButton();
+                }
+
+                if ((r == row && c == col) || (!cells[r][c].isMine() && cells[r][c].isFlagged())) {
+                    cells[r][c].button->setStyleSheet(
+                        "QPushButton {"
+                        "    background-color: #EE6666;"
+                        "    border: 1px solid #2D353D;"
+                        "    border-radius: 2px;"
+                        "    font-size: 20px;"
+                        "}"
+                    );
+                } else {
+                    cells[r][c].updateButton();
+                }
+            }
+        }
+
+        if (restartButton) {
+            restartButton->setText("💀");
+        }
+
+        return;
     }
 
     // рекурсивное открытие (клетки 0)
@@ -138,6 +277,24 @@ void openCell(int row, int col, QWidget &window)
             }
         }
     }
+
+    // проверка на победу
+    if (checkWin()) { // TODO: вынести открытие всех флагов в отдельную функцию
+        gameOver = true;
+
+        if (restartButton) {
+            restartButton->setText("😎");
+        }
+
+        for (int r = 0; r < FIELD_HEIGHT; r++) {
+            for (int c = 0; c < FIELD_WIDTH; c++) {
+                if (cells[r][c].isMine() && !cells[r][c].isFlagged()) {
+                    cells[r][c].toggleFlag();
+                    cells[r][c].updateButton();
+                }
+            }
+        }
+    }
 }
 
 
@@ -149,24 +306,55 @@ int main(int argc, char *argv[])
 
     generationField();
 
-    // создаем окно
+
+    // окно
     QWidget window;
     window.setWindowTitle("Minesweeper Trainer");
     window.resize(WINDOW_WIDTH, WINDOW_HEIGHT);
     window.setStyleSheet("background-color: #2C3E50;");
 
+
     // вертикальное расположение
     QVBoxLayout *mainLayout = new QVBoxLayout(&window);
 
-    // надпись
-    QLabel *label = new QLabel("Minesweeper Trainer", &window);
-    label->setAlignment(Qt::AlignCenter);
-    label->setStyleSheet(
-        "font-size: 24px;"
-        "color: #4C545C;"
-        "font-weight: bold;"
+
+    // кнопка рестарта
+    QPushButton *restartButton = new QPushButton("🙂", &window);
+    restartButton->setFixedSize(60, 60);
+    restartButton->setStyleSheet(
+        "QPushButton {"
+        "    background-color: #4C545C;"
+        "    color: white;"
+        "    font-size: 32px;"
+        "    border: 2px solid #3A4047;"
+        "    border-radius: 10px;"
+        "}"
+        "QPushButton:hover {"
+        "    background-color: #5A646E;"
+        "}"
+        "QPushButton:pressed {"
+        "    background-color: #3A4047;"
+        "}"
     );
-    mainLayout->addWidget(label);
+
+    QHBoxLayout *centerLayout = new QHBoxLayout();
+    centerLayout->addStretch();
+    centerLayout->addWidget(restartButton);
+    centerLayout->addStretch();
+
+    mainLayout->addLayout(centerLayout);
+
+    QObject::connect(restartButton, &QPushButton::clicked, [restartButton, &window]() {
+        gameOver = false;
+        restartButton->setText("🙂");
+        generationField();
+
+        for (int row = 0; row < FIELD_HEIGHT; row++) {
+            for (int col = 0; col < FIELD_WIDTH; col++) {
+                cells[row][col].updateButton();
+            }
+        }
+    });
 
 
     // минное поле
@@ -177,26 +365,20 @@ int main(int argc, char *argv[])
         for (int col = 0; col < FIELD_WIDTH; col++) {
             QPushButton *cell = new QPushButton("", &window);
             cell->setFixedSize(CELL_SIZE, CELL_SIZE);
-            cell->setStyleSheet(
-                "QPushButton {"
-                "    background-color: #4CAF50;"
-                "    color: white;"
-                "    font-size: 16px;"
-                "    padding: 10px;"
-                "    border-radius: 5px;"
-                "}"
-                "QPushButton:hover {"
-                "    background-color: #45a049;"
-                "}"
-            );
 
-            cell->setProperty("row", row);
-            cell->setProperty("col", col);
             cells[row][col].button = cell;
 
+            cells[row][col].updateButton();
+
             QObject::connect(cell, &QPushButton::clicked, [row, col, &window]() {
-                if (cells[row][col].isClosed()) {
                     openCell(row, col, window);
+            });
+
+            cell->setContextMenuPolicy(Qt::CustomContextMenu);
+            QObject::connect(cell, &QPushButton::customContextMenuRequested, [row, col]() {
+                if (cells[row][col].isClosed() || cells[row][col].isFlagged()) {
+                    cells[row][col].toggleFlag();
+                    cells[row][col].updateButton();
                 }
             });
 
@@ -205,6 +387,7 @@ int main(int argc, char *argv[])
     }
 
     mainLayout->addLayout(grid);
+
 
     window.show();
 
