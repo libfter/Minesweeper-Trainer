@@ -6,9 +6,14 @@
 #include <QVBoxLayout>  // вертикальное расположение объектов
 #include <QHBoxLayout>  // горизонтальное расположение объектов
 #include <QGridLayout>  // расположение объектов сеткой
+#include <QVector>
+#include <QPair>
+#include <QList>
+#include <QSet>
 //
 #include <cstdlib>
 #include <ctime>
+#include <cmath>
 
 
 const int CELL_SIZE = 40;
@@ -27,8 +32,10 @@ bool gameOver = false;
 struct Cell {
     int value = 0;  // числа 0-8, -1 это мина
     int state = 0;  // 0 - закрыта, 1 - открыта, 2 - флаг
-    double probability = 0.0;
     QPushButton *button = nullptr;
+    double probability = 0.0;
+    bool isLogicalSafe = false;
+    bool isLogicalMine = false;
 
     bool isMine() const { return value == -1; }
     bool isEmpty() const { return value == 0; }
@@ -50,6 +57,34 @@ struct Cell {
         if (!button) return;
 
         if (state == 0) {  // закрыта
+            if (isLogicalMine) {
+                button->setText("100");
+                button->setStyleSheet(
+                    "QPushButton {"
+                    "    background-color: #FF4444;"
+                    "    border: 3px solid #FF0000;"
+                    "    border-radius: 2px;"
+                    "    font-size: 16px;"
+                    "    color: white;"
+                    "}"
+                );
+                return;
+            }
+
+            if (isLogicalSafe) {
+                button->setText("0");
+                button->setStyleSheet(
+                    "QPushButton {"
+                    "    background-color: #44FF44;"
+                    "    border: 3px solid #00CC00;"
+                    "    border-radius: 2px;"
+                    "    font-size: 16px;"
+                    "    color: #006600;"
+                    "}"
+                );
+                return;
+            }
+
             if (probability > 0.01) {
                 int percent = (int)(probability * 100);
 
@@ -156,204 +191,70 @@ struct Constraint {
     QVector<QPair<int, int>> neighbors;
 };
 
-
 Cell cells[FIELD_HEIGHT][FIELD_WIDTH];
 
-// РАССЧЕТ ВЕРОЯТНОСТЕЙ МИН ПО МЕТОДУ МОНТЕ-КАРЛО
-// сбор ограничений
-QVector<Constraint> collectConstraints()
+// поиск логических решений
+void findLogicalSolutions()
 {
-    QVector<Constraint> constraints;
+    bool changed = true;
+    int iterations = 0;
 
-    for (int r = 0; r < FIELD_HEIGHT; r++) {
-        for (int c = 0; c < FIELD_WIDTH; c++) {
-            if (!cells[r][c].isOpened() || cells[r][c].value == 0) { continue; }
+    while (changed && iterations < 10) {
+        changed = false;
+        iterations++;
 
-            int flags = 0;
-            QVector<QPair<int, int>> neighbors;
+        for (int r = 0; r < FIELD_HEIGHT; r++) {
+            for (int c = 0; c < FIELD_WIDTH; c++) {
+                if (!cells[r][c].isOpened() || cells[r][c].value == 0) { continue; }
 
-            for (int dr = -1; dr <= 1; dr++) {
-                for (int dc = -1; dc <= 1; dc++) {
-                    int nr = r + dr;
-                    int nc = c + dc;
+                int flags = 0;
+                int closed = 0;
+                QVector<QPair<int, int>> closedCells;
 
-                    if (nr >= 0 && nr < FIELD_HEIGHT && nc >= 0 && nc < FIELD_WIDTH) {
-                        if (cells[nr][nc].isFlagged()) { flags++; }
-                        if (cells[nr][nc].isClosed()) { neighbors.append(qMakePair(nr, nc)); }
+                for (int dr = -1; dr <= 1; dr++) {
+                    for (int dc = -1; dc <= 1; dc++) {
+                        int nr = r + dr;
+                        int nc = c + dc;
+
+                        if (nr >= 0 && nr < FIELD_HEIGHT && nc >= 0 && nc < FIELD_WIDTH) {
+                            if (cells[nr][nc].isFlagged() || cells[nr][nc].isLogicalMine) { flags++; }
+
+                            if (cells[nr][nc].isClosed() && !cells[nr][nc].isLogicalMine && !cells[nr][nc].isLogicalSafe) {
+                                closed++;
+                                closedCells.append(qMakePair(nr, nc));
+                            }
+                        }
+                    }
+                }
+
+                int remaining = cells[r][c].value - flags;
+
+                // случай 1 - все оставшиеся клетки - мины
+                if (remaining == closed && closed > 0) {
+                    for (const auto &cell : closedCells) {
+                        cells[cell.first][cell.second].isLogicalMine = true;
+                        changed = true;
+                    }
+                }
+
+                // случай 2 - все оставшиеся - безопасны
+                if (remaining == 0 && closed > 0) {
+                    for (const auto &cell : closedCells) {
+                        cells[cell.first][cell.second].isLogicalSafe = true;
+                        changed = true;
                     }
                 }
             }
-
-            int remaining = cells[r][c].value - flags;
-
-            if (remaining > 0 && !neighbors.isEmpty()) {
-                Constraint constraint;
-
-                constraint.row = r;
-                constraint.col = c;
-                constraint.remainingMines = remaining;
-                constraint.neighbors = neighbors;
-
-                constraints.append(constraint);
-            }
         }
     }
-
-    return constraints;
-}
-
-// одна симуляция
-bool runOneSimulation(QVector<QPair<int, int>> &closedCells, int remainingMines, QVector<Constraint> &constraints, QVector<bool> &isMine)
-{
-    int n = closedCells.size();
-    isMine = QVector<bool>(n, false);
-
-    // применяем ограничения
-    for (const auto &constraint : constraints) {
-        int minesInNeighbors = 0;
-        QVector<int> neighborIndices;
-
-        for (const auto &neighbor : constraint.neighbors) {
-            for (int i = 0; i < n; i++) {
-                if (closedCells[i].first == neighbor.first && closedCells[i].second == neighbor.second) {
-                    neighborIndices.append(i);
-                    if (isMine[i]) { minesInNeighbors++; }
-                    break;
-                }
-            }
-        }
-
-        if (minesInNeighbors > constraint.remainingMines) {
-            return false;
-        }
-
-        if (minesInNeighbors == constraint.remainingMines) {
-            for (int idx : neighborIndices) {
-                isMine[idx] = false;
-            }
-        }
-    }
-
-    // расставляем мины случайно
-    QVector<int> freeIndices;
-    int minesPlaced = 0;
-
-    for (int i = 0; i < n; i++) {
-        if (isMine[i]) { minesPlaced++; }
-        else { freeIndices.append(i); }
-    }
-
-    int remainingToPlace = remainingMines - minesPlaced;
-
-    if (remainingToPlace < 0 || remainingToPlace > freeIndices.size()) {
-        return false;
-    }
-
-    for (int i = 0; i < freeIndices.size(); i++) {
-        int j = rand() % freeIndices.size();
-        int temp = freeIndices[i];
-        freeIndices[i] = freeIndices[j];
-        freeIndices[j] = temp;
-    }
-
-    for (int i = 0; i < remainingToPlace; i++) {
-        isMine[freeIndices[i]] = true;
-    }
-
-    // проверяем все ограничения
-    for (const auto &constraint : constraints) {
-        int minesInNeighbors = 0;
-
-        for (const auto &neighbor : constraint.neighbors) {
-            for (int i = 0; i < n; i++) {
-                if (closedCells[i].first == neighbor.first && closedCells[i].second == neighbor.second) {
-                    if (isMine[i]) minesInNeighbors++;
-                    break;
-                }
-            }
-        }
-
-        if (minesInNeighbors != constraint.remainingMines) {
-            return false;
-        }
-    }
-
-    return true;
-}
-
-// расчет вероятностей
-void calculateProbabilities(int simulations = 100000)
-{
-    // собираем данные
-    QVector<QPair<int, int>> closedCells;
-    int remainingMines = MINES;
 
     for (int r = 0; r < FIELD_HEIGHT; r++) {
         for (int c = 0; c < FIELD_WIDTH; c++) {
-            if (cells[r][c].isClosed()) {
-                closedCells.append(qMakePair(r, c));
-            }
-            if (cells[r][c].isFlagged()) {
-                remainingMines--;
-            }
-        }
-    }
-
-    int n = closedCells.size();
-    if (n == 0) { return; }
-
-    QVector<Constraint> constraints = collectConstraints();
-
-    if (constraints.isEmpty()) {
-        double prob = (double)remainingMines / n;
-
-        for (int i = 0; i < n; i++) {
-            int r = closedCells[i].first;
-            int c = closedCells[i].second;
-
-            cells[r][c].probability = prob;
-        }
-
-        return;
-    }
-
-    // запускаем симуляции
-    QVector<int> mineHits(n, 0); // сколько раз каждая клетка была миной
-    int validSimulations = 0;
-
-    for (int sim = 0; sim < simulations; sim++) {
-        QVector<bool> isMine;
-
-        if (runOneSimulation(closedCells, remainingMines, constraints, isMine)) {
-            validSimulations++;
-
-            for (int i = 0; i < n; i++) {
-                if (isMine[i]) {
-                    mineHits[i]++;
-                }
-            }
-        }
-    }
-
-    // считаем вероятности
-    if (validSimulations > 0) {
-        for (int i = 0; i < n; i++) {
-            int r = closedCells[i].first;
-            int c = closedCells[i].second;
-
-            cells[r][c].probability = (double)mineHits[i] / validSimulations;
-        }
-    } else {
-        double prob = (double)remainingMines / n;
-
-        for (int i = 0; i < n; i++) {
-            int r = closedCells[i].first;
-            int c = closedCells[i].second;
-
-            cells[r][c].probability = prob;
+            cells[r][c].updateButton();
         }
     }
 }
+
 
 void generationField()
 {
@@ -362,6 +263,8 @@ void generationField()
             cells[row][col].value = 0;
             cells[row][col].state = 0;
             cells[row][col].probability = 0.0;
+            cells[row][col].isLogicalMine = false;
+            cells[row][col].isLogicalSafe = false;
         }
     }
 
@@ -392,7 +295,11 @@ void generationField()
         }
     }
 
-    calculateProbabilities();
+    for (int r = 0; r < FIELD_HEIGHT; r++) {
+        for (int c = 0; c < FIELD_WIDTH; c++) {
+            cells[r][c].updateButton();
+        }
+    }
 }
 
 
@@ -528,12 +435,7 @@ void openCell(int row, int col, QWidget &window)
         }
     }
 
-    calculateProbabilities();
-    for (int r = 0; r < FIELD_HEIGHT; r++) {
-        for (int c = 0; c < FIELD_WIDTH; c++) {
-            cells[r][c].updateButton();
-        }
-    }
+    findLogicalSolutions();
 }
 
 
