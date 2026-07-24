@@ -6,12 +6,13 @@
 
 
 constexpr int CELL_SIZE = 40;
-constexpr int FIELD_WIDTH = 9;
-constexpr int FIELD_HEIGHT = 9;
-constexpr int MINES = 10;
+constexpr int FIELD_WIDTH = 16;
+constexpr int FIELD_HEIGHT = 16;
+constexpr int MINES = 40;
 
 extern Cell cells[FIELD_HEIGHT][FIELD_WIDTH];
 extern bool gameOver;
+extern int recursionDepth;
 
 void generationField();
 void openCell(int row, int col, QWidget &window);

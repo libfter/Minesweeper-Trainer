@@ -2,6 +2,7 @@
 #include <solver.h>
 #include <cstdlib>
 #include <ctime>
+#include <QDebug>
 
 
 Cell cells[FIELD_HEIGHT][FIELD_WIDTH];
@@ -66,11 +67,19 @@ bool checkWin()
     return true;
 }
 
+int recursionDepth = 0;
 void openCell(int row, int col, QWidget &window)
 {
+    // qDebug() << "r -" << recursionDepth;
+
+    recursionDepth++;
+
     QPushButton *restartButton = window.findChild<QPushButton*>();
 
-    if (gameOver) { return; }
+    if (gameOver) {
+        recursionDepth--;
+        return;
+    }
 
     Cell &cell = cells[row][col];
 
@@ -108,12 +117,22 @@ void openCell(int row, int col, QWidget &window)
                 }
             }
         }
+
+        recursionDepth--;
+
+        if (recursionDepth == 0) {
+            findLogicalSolutions();
+        }
+
         return;
     }
 
 
     // обычное открытие
-    if (cell.isOpened() || cell.isFlagged()) { return; }
+    if (cell.isOpened() || cell.isFlagged()) {
+        recursionDepth--;
+        return;
+    }
 
     cell.open();
     cell.updateButton();
@@ -148,6 +167,7 @@ void openCell(int row, int col, QWidget &window)
             restartButton->setText("💀");
         }
 
+        recursionDepth--;
         return;
     }
 
@@ -186,5 +206,9 @@ void openCell(int row, int col, QWidget &window)
         }
     }
 
-    findLogicalSolutions();
+    recursionDepth--;
+
+    if (recursionDepth == 0) {
+        findLogicalSolutions();
+    }
 }
