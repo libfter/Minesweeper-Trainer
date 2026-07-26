@@ -8,7 +8,6 @@
 //
 #include <cstdlib>
 #include <ctime>
-#include <cmath>
 //
 #include <cell.h>
 #include <board.h>
@@ -65,16 +64,9 @@ int main(int argc, char *argv[])
 
     mainLayout->addLayout(centerLayout);
 
-    QObject::connect(restartButton, &QPushButton::clicked, [restartButton, &window]() {
-        gameOver = false;
+    QObject::connect(restartButton, &QPushButton::clicked, [restartButton]() {
         restartButton->setText("🙂");
-        generationField();
-
-        for (int row = 0; row < FIELD_HEIGHT; row++) {
-            for (int col = 0; col < FIELD_WIDTH; col++) {
-                cells[row][col].updateButton();
-            }
-        }
+        resetGame();
     });
 
 
@@ -88,19 +80,16 @@ int main(int argc, char *argv[])
             cell->setFixedSize(CELL_SIZE, CELL_SIZE);
 
             cells[row][col].button = cell;
-
             cells[row][col].updateButton();
 
             QObject::connect(cell, &QPushButton::clicked, [row, col, &window]() {
-                    openCell(row, col, window);
+                openCell(row, col, window);
             });
 
             cell->setContextMenuPolicy(Qt::CustomContextMenu);
             QObject::connect(cell, &QPushButton::customContextMenuRequested, [row, col]() {
-                if (cells[row][col].isClosed() || cells[row][col].isFlagged()) {
-                    cells[row][col].toggleFlag();
-                    cells[row][col].updateButton();
-                }
+                cells[row][col].toggleFlag();
+                cells[row][col].updateButton();
             });
 
             grid->addWidget(cell, row, col);

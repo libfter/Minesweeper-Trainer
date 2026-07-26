@@ -74,12 +74,12 @@ void Cell::updateButton() {
             button->setText("");
             button->setStyleSheet(
                 "QPushButton {"
-                "    background-color: #7F8C8D;"
-                "    border: 1px solid #5D6D7E;"
+                "    background-color: #2C3E50;"
+                "    border: 2px solid #5D6D7E;"
                 "    border-radius: 2px;"
                 "}"
                 "QPushButton:hover {"
-                "    background-color: #95A5A6;"
+                "    background-color: #34495E;"
                 "}"
             );
         }

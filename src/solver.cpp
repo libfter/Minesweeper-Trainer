@@ -1,6 +1,7 @@
 #include <solver.h>
 #include <board.h>
 #include <QDebug>
+#include <QElapsedTimer>
 
 
 void applyFastLogic()
@@ -20,19 +21,17 @@ void applyFastLogic()
                 int closed = 0;
                 QVector<QPair<int, int>> closedCells;
 
-                for (int dr = -1; dr <= 1; dr++) {
-                    for (int dc = -1; dc <= 1; dc++) {
-                        int nr = r + dr;
-                        int nc = c + dc;
+                QVector<QPair<int, int>> neighbors = getNeighbors(r, c);
+                for (const auto &n : neighbors) {
 
-                        if (nr >= 0 && nr < FIELD_HEIGHT && nc >= 0 && nc < FIELD_WIDTH) {
-                            if (cells[nr][nc].isFlagged() || cells[nr][nc].isLogicalMine) { flags++; }
+                    int nr = n.first;
+                    int nc = n.second;
 
-                            if (cells[nr][nc].isClosed() && !cells[nr][nc].isLogicalMine && !cells[nr][nc].isLogicalSafe) {
-                                closed++;
-                                closedCells.append(qMakePair(nr, nc));
-                            }
-                        }
+                    if (cells[nr][nc].isFlagged() || cells[nr][nc].isLogicalMine) { flags++; }
+
+                    if (cells[nr][nc].isClosed() && !cells[nr][nc].isLogicalMine && !cells[nr][nc].isLogicalSafe) {
+                        closed++;
+                        closedCells.append(qMakePair(nr, nc));
                     }
                 }
 
@@ -70,21 +69,16 @@ QVector<Variable> collectVariables()
 
             bool touchesDigit = false;
 
-            for (int dr = -1; dr <= 1; dr++) {
-                for (int dc = -1; dc <= 1; dc++) {
-                    if (dr == 0 && dc == 0) { continue; }
+            QVector<QPair<int, int>> neighbors = getNeighbors(r, c);
+            for (const auto &n : neighbors) {
 
-                    int nr = r + dr;
-                    int nc = c + dc;
+                int nr = n.first;
+                int nc = n.second;
 
-                    if (nr >= 0 && nr < FIELD_HEIGHT && nc >= 0 && nc < FIELD_WIDTH) {
-                        if (cells[nr][nc].isOpened() && cells[nr][nc].value > 0) {
-                            touchesDigit = true;
-                            break;
-                        }
-                    }
+                if (cells[nr][nc].isOpened() && cells[nr][nc].value > 0) {
+                    touchesDigit = true;
+                    break;
                 }
-                if (touchesDigit) break;
             }
 
             if (touchesDigit) {
@@ -156,25 +150,21 @@ QVector<Equation> collectEquations(const QVector<Variable> &vars)
             Equation eq;
             int flags = 0;
 
-            for (int dr = -1; dr <= 1; dr++) {
-                for (int dc = -1; dc <= 1; dc++) {
-                    int nr = r + dr;
-                    int nc = c + dc;
+            QVector<QPair<int, int>> neighbors = getNeighbors(r, c);
+            for (const auto &n : neighbors) {
 
-                    if (nr < 0 || nr >= FIELD_HEIGHT || nc < 0 || nc >= FIELD_WIDTH) {
-                        continue;
-                    }
+                int nr = n.first;
+                int nc = n.second;
 
-                    if (cells[nr][nc].isFlagged() || cells[nr][nc].isLogicalMine) {
-                        flags++;
-                    }
+                if (cells[nr][nc].isFlagged() || cells[nr][nc].isLogicalMine) {
+                    flags++;
+                }
 
-                    if (cells[nr][nc].isClosed() && !cells[nr][nc].isLogicalMine && !cells[nr][nc].isLogicalSafe) {
-                        for (int i = 0; i < vars.size(); i++) {
-                            if (vars[i].row == nr && vars[i].col == nc) {
-                                eq.vars.append(i);
-                                break;
-                            }
+                if (cells[nr][nc].isClosed() && !cells[nr][nc].isLogicalMine && !cells[nr][nc].isLogicalSafe) {
+                    for (int i = 0; i < vars.size(); i++) {
+                        if (vars[i].row == nr && vars[i].col == nc) {
+                            eq.vars.append(i);
+                            break;
                         }
                     }
                 }
@@ -196,7 +186,8 @@ QVector<Solution> solveSAT(const QVector<Variable> &vars, const QVector<Equation
     QVector<Solution> solutions;
     int n = vars.size();
 
-    if (n > 31) {
+    if (n > 20) {
+        qDebug() << "SAT skipped: too many variables";
         return solutions;
     }
 
@@ -234,26 +225,6 @@ QVector<Solution> solveSAT(const QVector<Variable> &vars, const QVector<Equation
     return solutions;
 }
 
-void processSATResults(const QVector<Solution> &solutions,
-                       const QVector<Variable> &vars)
-{
-    if (solutions.isEmpty()) { return; }
-
-    int n = vars.size();
-
-    QVector<int> trueCount(n, 0);
-
-    for (const auto &sol : solutions) {
-        for (int i = 0; i < n; i++) {
-            if (sol.values[i]) {
-                trueCount[i]++;
-            }
-        }
-    }
-
-    calculateProbabilitiesFromSAT(solutions, vars);
-}
-
 void calculateProbabilitiesFromSAT(const QVector<Solution> &solutions, const QVector<Variable> &vars)
 {
     if (solutions.isEmpty()) { return; }
@@ -286,37 +257,74 @@ void calculateProbabilitiesFromSAT(const QVector<Solution> &solutions, const QVe
     }
 }
 
-void findLogicalSolutions()
+void runSolver()
 {
+    QElapsedTimer totalTimer;
+    totalTimer.start();
+
+    QElapsedTimer timer;
+
+    timer.start();
     applyFastLogic();
+    int t1 = timer.elapsed();
 
+    timer.restart();
     QVector<Variable> vars = collectVariables();
-    if (vars.isEmpty()) {
-        for (int r = 0; r < FIELD_HEIGHT; r++) {
-            for (int c = 0; c < FIELD_WIDTH; c++) {
-                cells[r][c].updateButton();
-            }
-        }
+    int t2 = timer.elapsed();
 
+    if (vars.isEmpty()) {
+        updateUI();
         return;
     }
-    // qDebug() << "Variables:" << vars.size();
 
+    timer.restart();
     calculateAverageForRemaining(vars);
+    int t3 = timer.elapsed();
 
+    timer.restart();
     QVector<Equation> eqs = collectEquations(vars);
-    if (eqs.isEmpty()) { return; }
-    // qDebug() << "Equations:" << eqs.size();
+    int t4 = timer.elapsed();
 
-    QVector<Solution> solutions = solveSAT(vars, eqs);
-    if (solutions.isEmpty()) { return; }
-    qDebug() << "Solutions:" << solutions.size();
-
-    processSATResults(solutions, vars);
-
-    for (int r = 0; r < FIELD_HEIGHT; r++) {
-        for (int c = 0; c < FIELD_WIDTH; c++) {
-            cells[r][c].updateButton();
-        }
+    if (eqs.isEmpty()) {
+        updateUI();
+        return;
     }
+
+    timer.restart();
+    QVector<Solution> solutions = solveSAT(vars, eqs);
+    int t5 = timer.elapsed();
+
+    if (solutions.isEmpty()) {
+        updateUI();
+        return;
+    }
+
+    timer.restart();
+    calculateProbabilitiesFromSAT(solutions, vars);
+    int t6 = timer.elapsed();
+
+    timer.restart();
+    updateUI();
+    int t7 = timer.elapsed();
+
+
+    qDebug() << "\n========================================";
+    qDebug() << "  QUANTITY OF...";
+    qDebug() << "========================================";
+    qDebug() << "  Variables -" << vars.size();
+    qDebug() << "  Equations -" << eqs.size();
+    qDebug() << "  Solutions -" << solutions.size();
+    qDebug() << "========================================";
+    qDebug() << "  FUNCTION                   TIME (ms)";
+    qDebug() << "========================================";
+    qDebug() << "  applyFastLogic                -" << t1;
+    qDebug() << "  collectVariables              -" << t2;
+    qDebug() << "  calculateAverageForRemaining  -" << t3;
+    qDebug() << "  collectEquations              -" << t4;
+    qDebug() << "  solveSAT                      -" << t5;
+    qDebug() << "  calculateProbabilitiesFromSAT -" << t6;
+    qDebug() << "  updateUI                      -" << t7;
+    qDebug() << "----------------------------------------";
+    qDebug() << "  TOTAL                          " << totalTimer.elapsed();
+    qDebug() << "========================================";
 }
