@@ -2,6 +2,8 @@
 #include <board.h>
 #include <QDebug>
 #include <QElapsedTimer>
+#include <cstdlib>
+#include <cstdint>
 
 
 void applyFastLogic()
@@ -186,20 +188,45 @@ QVector<Solution> solveSAT(const QVector<Variable> &vars, const QVector<Equation
     QVector<Solution> solutions;
     int n = vars.size();
 
-    if (n > 20) {
+    if (n > 20) { //TODO: увеличить до 60, но считать SAT локально
         qDebug() << "SAT skipped: too many variables";
         return solutions;
     }
 
-    int totalCombinations = 1 << n;
+    int totalCombinations = 1ULL << n; // 1ULL - 1 Unsigned Long Long (64 bits)
 
-    for (int mask = 0; mask < totalCombinations; mask++) {
+    for (uint64_t mask = 0; mask < totalCombinations; mask++) {
+
+        // отсечение 1 - по количеству мин в маске
+        int minesInMask = __builtin_popcountll(mask);
+
+        if (minesInMask > MINES) { continue; }
+
+        // отсечение 2 - заведомо неправильные решения
+        bool brakesLogic = false;
+
+        for (int i = 0; i < n; i++) {
+            int r = vars[i].row;
+            int c = vars[i].col;
+
+            if (cells[r][c].isLogicalSafe && (mask & (1ULL << i))) {
+                brakesLogic = true;
+                break;
+            }
+
+            if (cells[r][c].isLogicalMine && !(mask & (1ULL << i))) {
+                brakesLogic = true;
+                break;
+            }
+        }
+
+        // проверка уравнений
         bool valid = true;
 
         for (const auto &eq : eqs) {
             int sum = 0;
             for (int idx : eq.vars) {
-                if (mask & (1 << idx)) { // является ли idx-й бит в маске миной
+                if (mask & (1ULL << idx)) {
                     sum++;
                 }
             }
@@ -274,6 +301,7 @@ void runSolver()
 
     if (vars.isEmpty()) {
         updateUI();
+        qDebug() << "SAT skipped: Variables - 0";
         return;
     }
 
@@ -287,6 +315,7 @@ void runSolver()
 
     if (eqs.isEmpty()) {
         updateUI();
+        qDebug() << "SAT skipped: Equations - 0";
         return;
     }
 
@@ -296,6 +325,7 @@ void runSolver()
 
     if (solutions.isEmpty()) {
         updateUI();
+        qDebug() << "SAT skipped: Solutions - 0";
         return;
     }
 
