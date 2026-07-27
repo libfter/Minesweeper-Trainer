@@ -5,6 +5,7 @@
 #include <QVBoxLayout>  // вертикальное расположение объектов
 #include <QHBoxLayout>  // горизонтальное расположение объектов
 #include <QGridLayout>  // расположение объектов сеткой
+#include <QLabel>       // надписи
 //
 #include <cstdlib>
 #include <ctime>
@@ -12,10 +13,6 @@
 #include <cell.h>
 #include <board.h>
 #include <solver.h>
-
-
-const int WINDOW_WIDTH = FIELD_WIDTH * CELL_SIZE + CELL_SIZE;
-const int WINDOW_HEIGHT = FIELD_HEIGHT * CELL_SIZE + CELL_SIZE * 2;
 
 
 int main(int argc, char *argv[])
@@ -26,17 +23,28 @@ int main(int argc, char *argv[])
 
     generationField();
 
-
     // окно
     QWidget window;
     window.setWindowTitle("Minesweeper Trainer");
-    window.resize(WINDOW_WIDTH, WINDOW_HEIGHT);
-    window.setStyleSheet("background-color: #2C3E50;");
-
+    window.setStyleSheet("background-color: #181A1B;");
 
     // вертикальное расположение
     QVBoxLayout *mainLayout = new QVBoxLayout(&window);
 
+    // счетчик мин
+    QLabel *mineCounterLabel = new QLabel("000", &window);
+    mineCounterLabel->setStyleSheet(
+        "color: #FF0000;"
+        "font-size: 32px;"
+        "font-weight: bold;"
+        "font-family: 'Courier New', monospace;"
+        "background-color: black;"
+        "padding: 4px 8px;"
+        "border: 2px solid #3A4047;"
+        "border-radius: 4px;"
+        "qproperty-alignment: AlignCenter;"
+    );
+    mineCounterLabel->setFixedSize(80, 60);
 
     // кнопка рестарта
     QPushButton *restartButton = new QPushButton("🙂", &window);
@@ -45,6 +53,7 @@ int main(int argc, char *argv[])
         "QPushButton {"
         "    background-color: #4C545C;"
         "    color: white;"
+        "    font-weight: bold;"
         "    font-size: 32px;"
         "    border: 2px solid #3A4047;"
         "    border-radius: 10px;"
@@ -57,22 +66,39 @@ int main(int argc, char *argv[])
         "}"
     );
 
-    QHBoxLayout *centerLayout = new QHBoxLayout();
-    centerLayout->addStretch();
-    centerLayout->addWidget(restartButton);
-    centerLayout->addStretch();
+    // таймер
+    QLabel *timerLabel = new QLabel("000", &window);
+    timerLabel->setStyleSheet(
+        "color: #FF0000;"
+        "font-size: 32px;"
+        "font-weight: bold;"
+        "font-family: 'Courier New', monospace;"
+        "background-color: black;"
+        "padding: 4px 8px;"
+        "border: 2px solid #3A4047;"
+        "border-radius: 4px;"
+        "qproperty-alignment: AlignCenter;"
+    );
+    timerLabel->setFixedSize(80, 60);
 
-    mainLayout->addLayout(centerLayout);
+    QHBoxLayout *topPanel = new QHBoxLayout();
+
+    topPanel->addWidget(mineCounterLabel);
+    topPanel->addStretch();
+    topPanel->addWidget(restartButton);
+    topPanel->addStretch();
+    topPanel->addWidget(timerLabel);
+
+    mainLayout->addLayout(topPanel);
 
     QObject::connect(restartButton, &QPushButton::clicked, [restartButton]() {
         restartButton->setText("🙂");
         resetGame();
     });
 
-
     // минное поле
     QGridLayout *grid = new QGridLayout();
-    grid->setSpacing(2);
+    grid->setSpacing(0);
 
     for (int row = 0; row < FIELD_HEIGHT; row++) {
         for (int col = 0; col < FIELD_WIDTH; col++) {
@@ -97,6 +123,41 @@ int main(int argc, char *argv[])
     }
 
     mainLayout->addLayout(grid);
+
+    // статистика
+    QFrame *statsFrame = new QFrame(&window);
+    statsFrame->setFixedHeight(75);
+    statsFrame->setStyleSheet(
+        "QFrame {"
+        "    background-color: #4C545C;"
+        "    border-radius: 4px;"
+        "}"
+    );
+
+    QVBoxLayout *statsLayout = new QVBoxLayout(statsFrame);
+    statsLayout->setSpacing(0);
+    statsLayout->setContentsMargins(0, 0, 0, 0);
+
+    QString labelStyle =
+    "color: white;"
+    "font-size: 16px;"
+    "font-weight: bold;"
+    "padding-left: 8px;";
+
+    QLabel *bvLabel = new QLabel("3BV: 0", &window);
+    bvLabel->setStyleSheet(labelStyle);
+
+    QLabel *clicksCounterLabel = new QLabel("Clicks: 0", &window);
+    clicksCounterLabel->setStyleSheet(labelStyle);
+
+    QLabel *efficiencyLabel = new QLabel("Efficiency: 0%", &window);
+    efficiencyLabel->setStyleSheet(labelStyle);
+
+    statsLayout->addWidget(bvLabel);
+    statsLayout->addWidget(clicksCounterLabel);
+    statsLayout->addWidget(efficiencyLabel);
+
+    mainLayout->addWidget(statsFrame);
 
 
     window.show();

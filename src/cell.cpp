@@ -23,8 +23,7 @@ void Cell::updateButton() {
             button->setStyleSheet(
                 "QPushButton {"
                 "    background-color: #FF4444;"
-                "    border: 3px solid #FF0000;"
-                "    border-radius: 2px;"
+                "    border: 2px solid #FF0000;"
                 "    font-size: 16px;"
                 "    color: white;"
                 "}"
@@ -37,8 +36,7 @@ void Cell::updateButton() {
             button->setStyleSheet(
                 "QPushButton {"
                 "    background-color: #44FF44;"
-                "    border: 3px solid #00CC00;"
-                "    border-radius: 2px;"
+                "    border: 2px solid #00CC00;"
                 "    font-size: 16px;"
                 "    color: #006600;"
                 "}"
@@ -58,15 +56,11 @@ void Cell::updateButton() {
             button->setText(QString::number(percent));
             button->setStyleSheet(
                 "QPushButton {"
-                "    background-color: #2C3E50;"
-                "    border: 2px solid #5D6D7E;"
-                "    border-radius: 2px;"
-                "    font-size: 11px;"
+                "    background-color: #4C545C;"
+                "    border: 2px solid #1E262E;"
+                "    font-size: 16px;"
                 "    font-weight: bold;"
                 "    color: " + color + ";"
-                "}"
-                "QPushButton:hover {"
-                "    background-color: #34495E;"
                 "}"
             );
 
@@ -74,24 +68,19 @@ void Cell::updateButton() {
             button->setText("");
             button->setStyleSheet(
                 "QPushButton {"
-                "    background-color: #2C3E50;"
-                "    border: 2px solid #5D6D7E;"
-                "    border-radius: 2px;"
-                "}"
-                "QPushButton:hover {"
-                "    background-color: #34495E;"
+                "    background-color: #4C545C;"
+                "    border: 2px solid #1E262E;"
                 "}"
             );
         }
     }
     else if (state == 1) {  // открыта
         if (value == -1) {  // мина
-            button->setText("M");
+            button->setText("💣");
             button->setStyleSheet(
                 "QPushButton {"
                 "    background-color: #384048;"
-                "    border: 1px solid #2D353D;"
-                "    border-radius: 2px;"
+                "    border: 2px solid #1E262E;"
                 "    font-size: 20px;"
                 "}"
             );
@@ -101,8 +90,7 @@ void Cell::updateButton() {
             button->setStyleSheet(
                 "QPushButton {"
                 "    background-color: #384048;"
-                "    border: 1px solid #2D353D;"
-                "    border-radius: 2px;"
+                "    border: 2px solid #1E262E;"
                 "}"
             );
         }
@@ -122,23 +110,22 @@ void Cell::updateButton() {
             button->setStyleSheet(
                 "QPushButton {"
                 "    background-color: #384048;"
-                "    border: 1px solid #2D353D;"
-                "    border-radius: 2px;"
+                "    border: 2px solid #1E262E;"
                 "    font-family: 'Courier New', monospace;"
-                "    font-weight: bold;"
-                "    font-size: 18px;"
+                "    font-weight: 900;"
+                "    font-size: 30px;"
                 "    color: " + color + ";"
                 "}"
             );
         }
     }
     else if (state == 2) {  // флаг
-        button->setText("F");
+        button->setText("🚩");
         button->setStyleSheet(
             "QPushButton {"
             "    background-color: #4C545C;"
-            "    border: 1px solid #3A4047;"
-            "    border-radius: 2px;"
+            "    border: 2px solid #1E262E;"
+            "    font-weight: 900;"
             "    font-size: 20px;"
             "}"
         );
