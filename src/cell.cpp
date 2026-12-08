@@ -76,7 +76,7 @@ void Cell::updateButton() {
     }
     else if (state == 1) {  // открыта
         if (value == -1) {  // мина
-            button->setText("💣");
+            button->setText("M");
             button->setStyleSheet(
                 "QPushButton {"
                 "    background-color: #384048;"
@@ -120,7 +120,7 @@ void Cell::updateButton() {
         }
     }
     else if (state == 2) {  // флаг
-        button->setText("🚩");
+        button->setText("F");
         button->setStyleSheet(
             "QPushButton {"
             "    background-color: #4C545C;"

@@ -230,7 +230,7 @@ void openCell(int row, int col, QWidget &window)
     if (cell.isMine()) {
         gameOver = true;
 
-        if (restartButton) { restartButton->setText("💀"); }
+        if (restartButton) { restartButton->setText("LOSE"); }
 
         openAllMines();
         highlightWrongMoves(row, col);
@@ -243,7 +243,7 @@ void openCell(int row, int col, QWidget &window)
     if (checkWin()) {
         gameOver = true;
 
-        if (restartButton) { restartButton->setText("😎"); }
+        if (restartButton) { restartButton->setText("WIN"); }
 
         openAllFlags();
 

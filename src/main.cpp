@@ -97,7 +97,7 @@ int main(int argc, char *argv[])
     mainLayout->addLayout(topPanel);
 
     QObject::connect(restartButton, &QPushButton::clicked, [restartButton]() {
-        restartButton->setText("🙂");
+        restartButton->setText("IDLE");
         resetGame();
     });
 
