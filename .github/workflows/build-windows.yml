@@ -36,30 +36,51 @@ jobs:
         shell: pwsh
         run: |
           $qt = "$env:QT_ROOT_DIR"
+          $mingw = "D:/a/Minesweeper-Trainer/Qt/Tools/mingw810_64/bin"
           $dist = "dist"
-          $plugin = "$qt/plugins/platforms/qwindows.dll"
-
-          if (!(Test-Path $plugin)) {
-            throw "Qt platform plugin not found: $plugin"
-          }
 
           New-Item -ItemType Directory -Force -Path $dist
+          New-Item -ItemType Directory -Force -Path "$dist/platforms"
+
+          # Application
           Copy-Item build/MinesweeperTrainer.exe $dist/
 
-          windeployqt --release --compiler-runtime --no-plugins `
-            --dir $dist `
-            "$dist/MinesweeperTrainer.exe"
+          # Qt libraries
+          Copy-Item "$qt/bin/Qt5Core.dll" $dist/
+          Copy-Item "$qt/bin/Qt5Gui.dll" $dist/
+          Copy-Item "$qt/bin/Qt5Widgets.dll" $dist/
 
-          if ($LASTEXITCODE -ne 0) {
-            Write-Warning "windeployqt returned $LASTEXITCODE; checking deployed files manually"
+          # Qt platform plugin
+          Copy-Item "$qt/plugins/platforms/qwindows.dll" "$dist/platforms/"
+
+          # ICU libraries used by Qt
+          Get-ChildItem "$qt/bin/icu*.dll" |
+            Copy-Item -Destination $dist/
+
+          # MinGW runtime
+          Copy-Item "$mingw/libgcc_s_seh-1.dll" $dist/
+          Copy-Item "$mingw/libstdc++-6.dll" $dist/
+          Copy-Item "$mingw/libwinpthread-1.dll" $dist/
+
+          # Verify required files
+          $required = @(
+            "MinesweeperTrainer.exe",
+            "Qt5Core.dll",
+            "Qt5Gui.dll",
+            "Qt5Widgets.dll",
+            "platforms/qwindows.dll",
+            "libgcc_s_seh-1.dll",
+            "libstdc++-6.dll",
+            "libwinpthread-1.dll"
+          )
+
+          foreach ($file in $required) {
+            if (!(Test-Path "$dist/$file")) {
+              throw "Missing required file: $file"
+            }
           }
 
-          New-Item -ItemType Directory -Force `
-            -Path "$dist/platforms"
-
-          Copy-Item $plugin "$dist/platforms/qwindows.dll"
-
-          Write-Host "Deployment contents:"
+          Write-Host "Distribution prepared successfully:"
           Get-ChildItem $dist -Recurse
 
       - name: Upload Windows build
