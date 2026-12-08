@@ -36,9 +36,18 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path dist
+
           Copy-Item build/MinesweeperTrainer.exe dist/
+
           windeployqt --release --compiler-runtime `
-            --dir dist dist/MinesweeperTrainer.exe
+            --dir dist `
+            --plugindir "$env:QT5_DIR/plugins" `
+            dist/MinesweeperTrainer.exe
+
+          if (!(Test-Path "dist/platforms/qwindows.dll")) {
+            throw "Qt platform plugin qwindows.dll was not deployed!"
+          }
+
 
       - name: Upload Windows build
         uses: actions/upload-artifact@v4
