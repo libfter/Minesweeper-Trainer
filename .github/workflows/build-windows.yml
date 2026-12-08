@@ -50,6 +50,10 @@ jobs:
             --dir $dist `
             "$dist/MinesweeperTrainer.exe"
 
+          if ($LASTEXITCODE -ne 0) {
+            Write-Warning "windeployqt returned $LASTEXITCODE; checking deployed files manually"
+          }
+
           New-Item -ItemType Directory -Force `
             -Path "$dist/platforms"
 
