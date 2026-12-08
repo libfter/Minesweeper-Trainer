@@ -35,26 +35,28 @@ jobs:
       - name: Prepare distribution
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force -Path dist
-          Copy-Item build/MinesweeperTrainer.exe dist/
-
-          $plugin = "$env:QT5_DIR/plugins/platforms/qwindows.dll"
+          $qt = "$env:QT_ROOT_DIR"
+          $dist = "dist"
+          $plugin = "$qt/plugins/platforms/qwindows.dll"
 
           if (!(Test-Path $plugin)) {
-            throw "qwindows.dll not found at: $plugin"
+            throw "Qt platform plugin not found: $plugin"
           }
 
-          windeployqt --release --compiler-runtime `
-            --dir dist `
-            --plugin-types platforms `
-            dist/MinesweeperTrainer.exe
+          New-Item -ItemType Directory -Force -Path $dist
+          Copy-Item build/MinesweeperTrainer.exe $dist/
 
-          New-Item -ItemType Directory -Force -Path dist/platforms
-          Copy-Item $plugin dist/platforms/
+          windeployqt --release --compiler-runtime --no-plugins `
+            --dir $dist `
+            "$dist/MinesweeperTrainer.exe"
 
-          if (!(Test-Path "dist/platforms/qwindows.dll")) {
-            throw "Qt platform plugin deployment failed!"
-          }
+          New-Item -ItemType Directory -Force `
+            -Path "$dist/platforms"
+
+          Copy-Item $plugin "$dist/platforms/qwindows.dll"
+
+          Write-Host "Deployment contents:"
+          Get-ChildItem $dist -Recurse
 
       - name: Upload Windows build
         uses: actions/upload-artifact@v4
