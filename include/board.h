@@ -2,6 +2,7 @@
 #define BOARD_H
 
 #include <QWidget>
+#include <QLabel>
 #include <cell.h>
 
 // ==========================================================
@@ -14,12 +15,26 @@ constexpr int FIELD_HEIGHT = 16;
 constexpr int MINES = 40;
 
 // ==========================================================
+// УКАЗАТЕЛИ НА UI
+// ==========================================================
+
+extern QLabel *mineCounterLabel;
+extern QLabel *timerLabel;
+extern QLabel *bvLabel;
+extern QLabel *clicksCounterLabel;
+extern QLabel *efficiencyLabel;
+
+// ==========================================================
 // ГЛОБАЛЬНЫЕ ПЕРЕМЕННЫЕ
 // ==========================================================
 
-extern Cell cells[FIELD_HEIGHT][FIELD_WIDTH];
 extern bool gameOver;
+extern bool gameWon;
+extern Cell cells[FIELD_HEIGHT][FIELD_WIDTH];
 extern int recursionDepth;
+extern int minesLeft;
+extern int totalClicks;
+extern int board3BV;
 
 // =========================================================
 // ФУНКЦИИ РАБОТЫ С ПОЛЕМ
@@ -38,12 +53,21 @@ void highlightWrongMoves(int row, int col);                 // подсвечи�
 // =========================================================
 
 void openCell(int row, int col, QWidget &window);           // открывает клетку (одиночно, рекурсивно, аккорд) и проверяет на проигрыш/победу
+void placeFlag(int row, int col);                           // ставит флаг
+
+// =========================================================
+// РАССЧЕТ СТАТИСТИКИ
+// =========================================================
+
+void calculate3BV();                                        // рассчет 3BV поля
 
 // =========================================================
 // РАБОТА С UI
 // =========================================================
 
 void updateUI();                                            // обновляет все кнопки на поле (цвет, текст)
-
+void increaseMineCounter();                                 // увеличивает счетчик мин на 1
+void decreaseMineCounter();                                 // уменьшает счетчик мин на 1
+void updateStats();                                         // обновляет всю статистику
 
 #endif // BOARD_H

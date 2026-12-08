@@ -2,12 +2,23 @@
 #include <solver.h>
 #include <cstdlib>
 #include <ctime>
+#include <QtMath>
 #include <QDebug>
+
+
+QLabel *mineCounterLabel = nullptr;
+QLabel *timerLabel = nullptr;
+QLabel *bvLabel = nullptr;
+QLabel *clicksCounterLabel = nullptr;
+QLabel *efficiencyLabel = nullptr;
 
 
 Cell cells[FIELD_HEIGHT][FIELD_WIDTH];
 bool gameOver = false;
-
+bool gameWon = false;
+int minesLeft = MINES;
+int totalClicks = 0;
+int board3BV = 0;
 
 QVector<QPair<int, int>> getNeighbors(int row, int col)
 {
@@ -57,6 +68,7 @@ void generationField()
 void resetGame()
 {
     gameOver = false;
+    totalClicks = 0;
 
     for (int row = 0; row < FIELD_HEIGHT; row++) {
         for (int col = 0; col < FIELD_WIDTH; col++) {
@@ -70,7 +82,16 @@ void resetGame()
         }
     }
 
+    // сброс счетчика мин
+    minesLeft = MINES;
+    if (mineCounterLabel) {
+        mineCounterLabel->setText(QString("%1").arg(minesLeft, 3, 10, QChar('0')));
+    }
+
     generationField();
+    calculate3BV();
+
+    updateStats();
 }
 
 bool checkWin()
@@ -82,6 +103,8 @@ bool checkWin()
             }
         }
     }
+
+    gameWon = true;
     return true;
 }
 
@@ -90,8 +113,7 @@ void openAllFlags()
     for (int r = 0; r < FIELD_HEIGHT; r++) {
         for (int c = 0; c < FIELD_WIDTH; c++) {
             if (cells[r][c].isMine() && !cells[r][c].isFlagged()) {
-                cells[r][c].toggleFlag();
-                cells[r][c].updateButton();
+                placeFlag(r, c);
             }
         }
     }
@@ -141,6 +163,11 @@ void openCell(int row, int col, QWidget &window)
 {
     if (gameOver) {
         return;
+    }
+
+    if (recursionDepth == 0) {
+        totalClicks++;
+        updateStats();
     }
 
     recursionDepth++;
@@ -228,11 +255,131 @@ void openCell(int row, int col, QWidget &window)
     if (recursionDepth == 0) { runSolver(); }
 }
 
+void placeFlag(int row, int col)
+{
+    if (gameOver && minesLeft == 0) { return; }
+    if (cells[row][col].isOpened()) { return; }
+
+    if (!gameWon) {
+        totalClicks++;
+        updateStats();
+    }
+
+    bool wasFlagged = cells[row][col].isFlagged();
+
+    cells[row][col].toggleFlag();
+    cells[row][col].updateButton();
+
+    if (wasFlagged) {
+        increaseMineCounter();
+    } else {
+        decreaseMineCounter();
+    }
+}
+
+void calculate3BV()
+{
+    bool processed[FIELD_HEIGHT][FIELD_WIDTH];
+    for (int r = 0; r < FIELD_HEIGHT; r++) {
+        for (int c = 0; c < FIELD_WIDTH; c++) {
+            processed[r][c] = false;
+        }
+    }
+
+    int bv = 0;
+
+    // flood fill (клетки 0)
+    for (int r = 0; r < FIELD_HEIGHT; r++) {
+        for (int c = 0; c < FIELD_WIDTH; c++) {
+            if (cells[r][c].value == 0 && !processed[r][c] && !cells[r][c].isMine()) {
+                bv++;
+
+                // BFS очередь
+                QVector<QPair<int, int>> queue;
+                queue.append(qMakePair(r, c));
+                processed[r][c] = true;
+
+                while (!queue.isEmpty()) {
+                    QPair<int, int> current = queue.takeFirst();
+
+                    int cr = current.first;
+                    int cc = current.second;
+
+                    QVector<QPair<int, int>> neighbors = getNeighbors(cr, cc);
+
+                    for (const auto &n : neighbors) {
+                        int nr = n.first;
+                        int nc = n.second;
+
+                        if (processed[nr][nc]) { continue; }
+                        if (cells[nr][nc].isMine()) { continue; }
+
+                        if (cells[nr][nc].value == 0) {
+                            queue.append(qMakePair(nr, nc));
+                        }
+
+                        processed[nr][nc] = true;
+                    }
+                }
+            }
+        }
+    }
+
+    // считаем одиночные клетки
+    for (int r = 0; r < FIELD_HEIGHT; r++) {
+        for (int c = 0; c < FIELD_WIDTH; c++) {
+            if (!cells[r][c].isMine() && cells[r][c].value > 0 && !processed[r][c]) {
+                bv++;
+            }
+        }
+    }
+
+    board3BV = bv;
+
+    if (bvLabel) {
+        bvLabel->setText("3BV: " + QString::number(board3BV));
+    }
+}
+
 void updateUI()
 {
     for (int r = 0; r < FIELD_HEIGHT; r++) {
         for (int c = 0; c < FIELD_WIDTH; c++) {
             cells[r][c].updateButton();
+        }
+    }
+}
+
+void increaseMineCounter()
+{
+    minesLeft++;
+    if (mineCounterLabel) {
+        mineCounterLabel->setText(QString("%1").arg(minesLeft, 3, 10, QChar('0')));
+    }
+}
+
+void decreaseMineCounter()
+{
+    minesLeft--;
+    if (mineCounterLabel) {
+        mineCounterLabel->setText(QString("%1").arg(minesLeft, 3, 10, QChar('0')));
+    }
+}
+
+void updateStats()
+{
+    if (clicksCounterLabel) {
+        clicksCounterLabel->setText("Clicks: " + QString::number(totalClicks));
+    }
+
+    if (efficiencyLabel) {
+        if (totalClicks > 0 && board3BV > 0) {
+            double efficiency = (double)board3BV / totalClicks * 100.0;
+            int rounded = qRound(efficiency);
+
+            efficiencyLabel->setText("Efficiency: " + QString::number(rounded) + "%");
+        } else {
+            efficiencyLabel->setText("Efficiency: 0%");
         }
     }
 }

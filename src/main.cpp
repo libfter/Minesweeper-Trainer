@@ -45,6 +45,10 @@ int main(int argc, char *argv[])
         "qproperty-alignment: AlignCenter;"
     );
     mineCounterLabel->setFixedSize(80, 60);
+    ::mineCounterLabel = mineCounterLabel;
+
+    minesLeft = MINES;
+    mineCounterLabel->setText(QString("%1").arg(minesLeft, 3, 10, QChar('0')));
 
     // кнопка рестарта
     QPushButton *restartButton = new QPushButton("🙂", &window);
@@ -80,6 +84,7 @@ int main(int argc, char *argv[])
         "qproperty-alignment: AlignCenter;"
     );
     timerLabel->setFixedSize(80, 60);
+    timerLabel = timerLabel;
 
     QHBoxLayout *topPanel = new QHBoxLayout();
 
@@ -114,8 +119,7 @@ int main(int argc, char *argv[])
 
             cell->setContextMenuPolicy(Qt::CustomContextMenu);
             QObject::connect(cell, &QPushButton::customContextMenuRequested, [row, col]() {
-                cells[row][col].toggleFlag();
-                cells[row][col].updateButton();
+                placeFlag(row, col);
             });
 
             grid->addWidget(cell, row, col);
@@ -146,18 +150,24 @@ int main(int argc, char *argv[])
 
     QLabel *bvLabel = new QLabel("3BV: 0", &window);
     bvLabel->setStyleSheet(labelStyle);
+    ::bvLabel = bvLabel;
 
     QLabel *clicksCounterLabel = new QLabel("Clicks: 0", &window);
     clicksCounterLabel->setStyleSheet(labelStyle);
+    ::clicksCounterLabel = clicksCounterLabel;
 
     QLabel *efficiencyLabel = new QLabel("Efficiency: 0%", &window);
     efficiencyLabel->setStyleSheet(labelStyle);
+    ::efficiencyLabel = efficiencyLabel;
 
     statsLayout->addWidget(bvLabel);
     statsLayout->addWidget(clicksCounterLabel);
     statsLayout->addWidget(efficiencyLabel);
 
     mainLayout->addWidget(statsFrame);
+
+
+    calculate3BV();
 
 
     window.show();
